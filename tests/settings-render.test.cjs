@@ -155,7 +155,7 @@ test('vertical and horizontal stretch are independent, non-compounding, and surv
 
 test('automatic and manual layouts obey the physical-width ceiling by compressing tree span', () => {
   const controls = { 'figure-width': { value: '0' }, 'output-aspect-ratio': { value: 'auto' },
-    'custom-aspect-ratio': { value: '1.5' }, 'tree-horizontal-scale': { value: '400' } };
+    'custom-aspect-ratio': { value: '1.5' }, 'tree-horizontal-scale': { value: '100' } };
   const state = { root: {}, workspaceMode: 'phylogeny', cloud: {}, conflict: {}, manualTreeAxes: false };
   const ctx = vm.createContext({ state, PhyloRenderOutputGeometry, PhyloRenderContract, MINIMUM_TREE_SPAN: 160,
     figureUnits: require('../figure-units.js'),
@@ -166,9 +166,10 @@ test('automatic and manual layouts obey the physical-width ceiling by compressin
   assert.equal(automatic.plotWidth, 891);
   assert.equal(automatic.widthLimited, true);
   controls['figure-width'].value = '900';
+  controls['tree-horizontal-scale'].value = '260';
   const manual = ctx.horizontalLayoutForHeight(12000, 940, 176, { rightContentReserve: 620 });
-  assert.equal(manual.canvasWidth, 1511);
-  assert.ok(manual.plotWidth >= 160);
+  assert.ok(manual.plotWidth > automatic.plotWidth * 2.5, '260% horizontal stretch must visibly expand plotWidth even from an auto-maximized canvas');
+  assert.ok(manual.canvasWidth > 1511 && manual.canvasWidth <= 1511 * 4);
   assert.throws(() => ctx.horizontalLayoutForHeight(12000, 940, 176, { rightContentReserve: 1400 }),
     error => error.code === 'FIGURE_WIDTH_CONTENT_LIMIT');
 });

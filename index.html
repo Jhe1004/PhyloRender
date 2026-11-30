@@ -265,6 +265,9 @@
         <summary><span class="settings-group-index">03</span><span><strong>Clade Grouping &amp; Palette</strong><small>Defined on primary tree; comparison tree &amp; connectors inherit colors</small></span></summary>
         <div class="settings-group-body">
           <p id="conflict-group-status" class="hint" role="status">Major clades are detected and colored automatically upon loading the primary tree.</p>
+          <label class="check-row"><input id="conflict-connector-follow-group" type="checkbox" checked> Connectors follow group color</label>
+          <label for="conflict-connector-color">Independent connector color</label>
+          <input id="conflict-connector-color" class="color-control" type="color" value="#a7adb5">
           <label class="button full" for="conflict-group-file">Import Taxon Group Table (optional)</label>
           <input id="conflict-group-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
           <button id="conflict-group-template" class="button full" type="button" disabled>Download Group Template CSV</button>

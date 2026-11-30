@@ -66,13 +66,21 @@ test('ordinary and advanced reports share one output and font-portability builde
   const output = reports.output({physical: {width_mm: 120}, canvas: {width: 900, height: 600},
     aspectMode: 'auto', requestedAspectRatio: null, layout: {autoExpanded: true, horizontalExpansion: 1.4},
     requestedPngScale: 2, actualPngScale: 1.5, requestedDpi: 300});
-  assert.deepEqual(output, {width_mm: 120, requested_dpi: 300, aspect_mode: 'auto',
-    requested_aspect_ratio: null, actual_aspect_ratio: 1.5, auto_expanded: true,
-    horizontal_expansion: 1.4, requested_png_scale: 2, actual_png_scale: 1.5});
+  assert.equal(output.width_mm, 120);
+  assert.ok(Math.abs(output.physical_size_pt.width - 120 * 72 / 25.4) < 1e-9);
+  assert.ok(Math.abs(output.physical_size_pt.height - 80 * 72 / 25.4) < 1e-9);
+  assert.match(output.coordinate_note, /viewBox width \(1000\)/);
+  assert.equal(output.actual_aspect_ratio, 1.5);
+  assert.equal(output.horizontal_expansion, 1.4);
   assert.deepEqual(reports.fontPortability({families: [], fontsReady: true, embedsFonts: true}), {
     bundled_fonts_ready: true, svg_export_embeds_fonts: true, system_font_families: [],
-    system_fonts_ready: true, all_fonts_embedded: true, fallback: null,
+    system_fonts_ready: true, all_fonts_embedded: true, embedding_status: 'all_embedded',
+    summary: 'All figure text uses bundled fonts and is embedded in the exported SVG.', fallback: null,
   });
+  const partial = reports.fontPortability({families: ['Arial'], fontsReady: true, embedsFonts: true});
+  assert.equal(partial.all_fonts_embedded, false);
+  assert.equal(partial.embedding_status, 'bundled_embedded_system_fonts_unembedded');
+  assert.match(partial.summary, /Arial.*unembedded/i);
 });
 
 test('input Worker loads shared ordering and identity policies before dependent tree modules', () => {

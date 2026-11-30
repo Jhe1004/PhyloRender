@@ -33,3 +33,25 @@ test('all nonzero support values confined to 0–1 require an explicit unit',()=
  }
  assert.equal(scale.resolve(scale.fromValues([0,0])),'probability','zero is identical in either unit');
 });
+
+test('describe() and inspectSupportSummary() report observed ranges, recommendations, and actionable error remediation',()=>{
+ const helpers=require('../core/bridge-helpers.js');
+ const probTree=input.parseNewick('(O,((A,B)0.86,C)0.51);');
+ const probDesc=scale.describe(scale.collect(probTree));
+ assert.equal(probDesc.inferred_scale,'ambiguous_0_to_1');
+ assert.equal(probDesc.requires_explicit_scale,true);
+ assert.equal(probDesc.recommended_scale,'probability');
+ assert.equal(probDesc.min,0.51);
+ assert.equal(probDesc.max,0.86);
+ assert.throws(()=>scale.resolve(scale.collect(probTree)),err=>err.code==='SUPPORT_SCALE_AMBIGUOUS'&&/0\.51, 0\.86/.test(err.message)&&/options\.support\.scale/.test(err.remediation));
+
+ const compoundTree=input.parseNewick('(O,((A,B)98/0.95,C)82/0.51);');
+ const summary=helpers.inspectSupportSummary(compoundTree,[],scale,input);
+ assert.equal(summary.has_support_values,true);
+ assert.equal(summary.columns.length,2);
+ assert.equal(summary.columns[0].inferred_scale,'percent');
+ assert.equal(summary.columns[1].inferred_scale,'ambiguous_0_to_1');
+ assert.equal(summary.recommended_scale,'percent/probability');
+ assert.equal(summary.requires_explicit_scale,true);
+ assert.match(summary.guidance,/options\.support\.scale/);
+});

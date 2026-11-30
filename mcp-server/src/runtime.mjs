@@ -19,7 +19,7 @@ async function agentCall(page, method, input, renderOptions) {
   const envelope = await page.evaluate(async ({ method, input, renderOptions }) => {
     try { return { value: await window.PhyloRenderAgent[method](input, renderOptions) }; }
     catch (error) { return { error: { message: error.message, code: error.code || "INVALID_FIGURE",
-      retryable: false, issues: error.issues || [], field: error.field || null } }; }
+      retryable: false, issues: error.issues || [], field: error.field || null, remediation: error.remediation || null } }; }
   }, { method, input, renderOptions });
   if (envelope.error) throw Object.assign(new Error(envelope.error.message), envelope.error);
   return envelope.value;
@@ -292,7 +292,8 @@ export class PhyloRenderRenderer {
         const width = Number(result.report.canvas.width);
         const height = Number(result.report.canvas.height);
         const maximumWidthMm = contract.maximumOutputWidthMm(spec.workspace || "phylogeny");
-        const maximumCanvasWidth = globalThis.PhyloRenderUnits.designWidth;
+        const manualScale = ["phylogeny", "time"].includes(spec.workspace || "phylogeny") ? Math.max(1, Math.min(4, Number(spec.options?.layout?.horizontal_scale || 100) / 100)) : 1;
+        const maximumCanvasWidth = Math.ceil(globalThis.PhyloRenderUnits.designWidth * manualScale);
         if (!Number.isFinite(width) || width > maximumCanvasWidth + .01) {
           throw Object.assign(new Error(`Renderer returned a canvas wider than the ${maximumWidthMm} mm ${spec.workspace || "phylogeny"} contract; publication was stopped.`),
             { code: "FIGURE_WIDTH_LIMIT_EXCEEDED", retryable: false });

@@ -99,6 +99,25 @@ test('cancelled whole renderer cannot return partial diagnostics or mutate prepa
   assert.equal(steps.next().done,false);assert.equal(steps.return().value,undefined);
   assert.deepEqual(closed,[true]);assert.deepEqual(prepared,before);
 });
+test('conflict connectors support independent uniform color when connectorFollowGroup is false',()=>{
+  const m=modules(),branches=m.branches.create({svgEl}),support=m.support.create(ports());
+  const left={id:'r',children:[{id:'a',label:'A',length:1,children:[]},{id:'b',label:'B',length:1,children:[]}]};
+  const right={id:'s',children:[{id:'c',label:'B',length:1,children:[]},{id:'d',label:'A',length:1,children:[]}]};
+  const prepared=conflict.prepareConflictTrees(left,right);
+  const groups=new Map([[conflict.normalizeTipKey('A'),{name:'G1',color:'#112233'}],[conflict.normalizeTipKey('B'),{name:'G2',color:'#445566'}]]);
+  const api=m.renderer.create({svgEl,model:conflict,treeGeometry,branches,support,publishSize(){},
+    horizontalLayoutForHeight,finalizeCanvas:require('../render/canvas-finalizer.js').finalize,
+    widthPolicy:require('../figure-contract.js'),measureTip:label=>({width:label.length*8}),appendTipLabelContent:(label,text)=>{label.text=text;},fitTipLabelWidth(){},displayTipLabel:label=>label,applyTypography(){},commitFontSettings(){}});
+  const svgFollow=element('svg');
+  drain(api.renderSteps({svg:svgFollow,prepared,originalPrimary:left,groupAssignments:groups,
+    options:{...config,tipSize:17,supportSize:18,fullStyle:'number',fontFamily:'Arial',connectorFollowGroup:true,connectorColor:'#9ab8d3',primaryTitle:'P',secondaryTitle:'S',annotations:{left:new Map(),right:new Map()}},labelSource:{}}));
+  assert.deepEqual(svgFollow.children[0].children.map(p=>p.attrs.style),['stroke:#112233','stroke:#445566']);
+  const svgIndependent=element('svg');
+  drain(api.renderSteps({svg:svgIndependent,prepared,originalPrimary:left,groupAssignments:groups,
+    options:{...config,tipSize:17,supportSize:18,fullStyle:'number',fontFamily:'Arial',connectorFollowGroup:false,connectorColor:'#9ab8d3',primaryTitle:'P',secondaryTitle:'S',annotations:{left:new Map(),right:new Map()}},labelSource:{}}));
+  assert.deepEqual(svgIndependent.children[0].children.map(p=>p.attrs.style),['stroke:#9ab8d3','stroke:#9ab8d3']);
+  assert.deepEqual(svgIndependent.children[0].children.map(p=>p.attrs['data-group']),['G1','G2']);
+});
 test('new modules never read application state, controls, native engines or another workspace',()=>{
   for(const name of ['conflict-branches','conflict-support','conflict-tree']) {
     const source=fs.readFileSync(path.join(__dirname,'../render',name+'.js'),'utf8');

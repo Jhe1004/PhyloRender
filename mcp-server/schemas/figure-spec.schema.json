@@ -1134,6 +1134,14 @@
                   "type": "null"
                 }
               ]
+            },
+            "connector_follow_group": {
+              "type": "boolean"
+            },
+            "connector_color": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$",
+              "description": "Six-digit hexadecimal color such as #0072B2."
             }
           },
           "additionalProperties": false

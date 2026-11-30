@@ -216,6 +216,10 @@ const legacyFigureOptionsSchema = z.object({
     secondary_support_scale: supportScaleSchema.optional(),
     primary_order: z.array(tipNameSchema).min(2).max(5000).nullable().optional()
       .describe("Deprecated compatibility alias for layout.tip_order. Only sister rotations are allowed; topology never changes."),
+    connector_follow_group: z.boolean().optional()
+      .describe("Whether connecting curves inherit each sample's group color (default true). Set false to render all connectors in conflict.connector_color independently of node/tip group colors."),
+    connector_color: colorSchema.optional()
+      .describe("Uniform stroke color (#RRGGBB, default #a7adb5) for connecting curves when connector_follow_group is false (or for ungrouped samples)."),
   }).strict().optional(),
 }).strict();
 

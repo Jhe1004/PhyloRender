@@ -50,12 +50,19 @@ test('workspace ceiling compresses plot geometry before text and preserves a min
     error => error.code === 'FIGURE_WIDTH_CONTENT_LIMIT');
 });
 
-test('manual horizontal scale is bounded and never compounds', () => {
+test('manual horizontal scale stretches >100% proportionally up to 4x, shrinks <=100%, and never compounds', () => {
   const layout = geometry.calculate({...base, mode:'content'});
   const stretched = geometry.applyManualScale(layout, 1.5);
   assert.equal(stretched.plotWidth, layout.plotWidth * 1.5);
   assert.deepEqual(geometry.applyManualScale(layout, 1.5), stretched);
-  assert.equal(geometry.applyManualScale(layout, 10).canvasWidth, base.maximumCanvasWidth);
+  const shrunk = geometry.applyManualScale({...base, canvasWidth: 1511, plotWidth: 1211}, 0.5);
+  assert.equal(shrunk.plotWidth, 1211 * 0.5);
+  assert.equal(shrunk.canvasWidth, 1511);
+  const full = geometry.calculate({...base, requestedCanvasWidth: 1511});
+  const expanded = geometry.applyManualScale(full, 2.6);
+  assert.ok(Math.abs(expanded.plotWidth - full.plotWidth * 2.6) < 1e-9);
+  assert.ok(expanded.canvasWidth > 1511);
+  assert.equal(geometry.applyManualScale(full, 10).canvasWidth, full.fixedWidth + full.plotWidth * 4);
 });
 
 test('layout measures at canonical SVG scale and restores the prior view on failure',async()=>{

@@ -157,6 +157,16 @@ test('cloud ML gate blocks zero or missing terminal lengths even if mislabeled a
   assert.throws(() => cloud.validateMlInput(partial, { method: 'ml' }), { code: 'TREE_MISSING_BRANCH_LENGTH' });
   const largelyZero = node(tip('A', 0), tip('B', 0), tip('C', 0), tip('D', 0), tip('E', .01));
   assert.throws(() => cloud.validateMlInput(largelyZero, { method: 'ml' }), /4\/5 terminal/i);
+  const constantAllOne = node(
+    node(node(tip('T1', 1), tip('T2', 1)), node(tip('T3', 1), tip('T4', 1))),
+    node(node(tip('T5', 1), tip('T6', 1)), node(tip('T7', 1), tip('T8', 1))),
+  );
+  assert.throws(() => cloud.validateMlInput(constantAllOne, { method: 'ml', filename: 'new_tree.nw' }), { code: 'TREE_CONSTANT_BRANCH_LENGTHS' });
+  const variableMl = node(
+    node(node(tip('T1', .01), tip('T2', .02)), node(tip('T3', .03), tip('T4', .04))),
+    node(node(tip('T5', .05), tip('T6', .06)), node(tip('T7', .07), tip('T8', .08))),
+  );
+  assert.deepEqual(cloud.validateMlInput(variableMl, { method: 'ml', filename: 'ml.tre' }), { terminalCount: 8, zeroTerminalCount: 0 });
 });
 
 test('species and discordant gene trees share exact terminal rows without rewriting topology', () => {

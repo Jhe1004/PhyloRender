@@ -45,8 +45,8 @@
     const names=cloud.sampleProfile(speciesRoot).names;
     geneRooting.selection(speciesRoot,{rootPolicy,outgroups});
     const accepted=[], genes=[], audit={total:0,accepted:0,mismatch:0,invalid:0,mlRejected:0,
-      stats:{accepted:0,unrootable:0,unknown:0},firstRejected:null,trees:[]};
-    let overlayNodes=0,totalNodes=0,cloudLimitError='';
+      stats:{accepted:0,unrootable:0,unknown:0},firstRejected:null,trees:[],quality:{tinyBranchRatioMean:0,treesWithHighTinyBranches:0}};
+    let overlayNodes=0,totalNodes=0,cloudLimitError='',tinyRatioSum=0;
     const support=node=>Object.hasOwn(node,'support')?node.support:input.supportFromNode(node);
     // Resolve the whole comparable batch without retaining a parsed forest.
     // The Worker reparses one tree at a time only after a scale is established.
@@ -75,6 +75,9 @@
           else if(canCloud){
             try{
               cloud.validateMlInput(root,{method:'ml',filename,rawText:line});cloud.relativeAges(root,10);
+              let edgeCount=0,tinyEdges=0;(function scanEdges(n,r){if(!r){edgeCount++;if(Number(n.length)<=1e-5)tinyEdges++;}(n.children||[]).forEach(c=>scanEdges(c,false));})(root,true);
+              const tinyRatio=edgeCount?tinyEdges/edgeCount:0;tinyRatioSum+=tinyRatio;
+              if(tinyRatio>=0.25)audit.quality.treesWithHighTinyBranches++;
               audit.accepted++;row.cloud=true;row.cloud_eligible=true;overlayNodes+=nodeCount;
               if(overlayNodes<=MAX_OVERLAY_NODES&&!cloudLimitError)accepted.push(root);
               else {accepted.length=0;cloudLimitError=`Full cloudogram overlay exceeds the interactive limit of ${MAX_OVERLAY_NODES} nodes; bipartition concordance statistics remain complete. Disable the cloudogram overlay or supply a smaller subset explicitly (trees are never subsampled automatically).`;}
@@ -88,6 +91,7 @@
       if(index%80===0)progress({current:index+1,total:lines.length,accepted:genes.length});
     }
     if(!genes.length)throw new Error(`No comparable rooted gene trees found (missing outgroup / unrootable: ${audit.stats.unrootable}; unmatched tips: ${audit.stats.unknown}; invalid / duplicate: ${audit.invalid})`);
+    if(audit.accepted)audit.quality.tinyBranchRatioMean=Number((tinyRatioSum/audit.accepted).toFixed(4));
     progress({current:lines.length,total:lines.length,accepted:genes.length});
     return {accepted,audit,names,cloudLimitError,totalNodes,scale:effectiveScale,support_unit_policy:supportScale.policy,
       payload:{species:cloud.phyPartsInput(speciesRoot,names,{getSupport:()=>null}),genes,names,threshold,mode:'four'}};

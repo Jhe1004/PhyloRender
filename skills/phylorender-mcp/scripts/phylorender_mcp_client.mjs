@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import { createRequire } from "node:module";
@@ -35,7 +35,7 @@ export function usage() {
   phylorender_mcp_client.mjs call TOOL_NAME ARGUMENTS_JSON_FILE|-
   phylorender_mcp_client.mjs wait JOB_ID [--interval-ms 2000] [--timeout-ms 1860000]
   phylorender_mcp_client.mjs resource RESOURCE_URI OUTPUT_FILE
-  phylorender_mcp_client.mjs download FIGURE_ID REVISION OUTPUT_DIRECTORY [--png] [--panels] [--dpi N]
+  phylorender_mcp_client.mjs download FIGURE_ID REVISION OUTPUT_DIRECTORY [--png] [--panels] [--dpi N] [--overwrite]
 
 Environment overrides:
   PHYLORENDER_MCP_ENDPOINT
@@ -339,10 +339,12 @@ export function parseDownloadArgs(argv) {
   let png = false;
   let panels = false;
   let dpi = null;
+  let overwrite = false;
   for (let i = 0; i < flags.length; i++) {
     const flag = flags[i];
     if (flag === "--png") png = true;
     else if (flag === "--panels") panels = true;
+    else if (flag === "--overwrite") overwrite = true;
     else if (flag === "--dpi") {
       const value = Number(flags[++i]);
       if (!Number.isInteger(value) || value < 72 || value > 1200) {
@@ -354,7 +356,7 @@ export function parseDownloadArgs(argv) {
       throw new Error(`Unknown download flag: ${flag}`);
     }
   }
-  return { figureId, revision, outputDirectory, png, panels, dpi };
+  return { figureId, revision, outputDirectory, png, panels, dpi, ...(overwrite ? { overwrite: true } : {}) };
 }
 
 export function safeToolResult(result) {
@@ -391,10 +393,71 @@ async function readResourceToFile(client, uri, outputFile) {
   return { uri, output: path.resolve(outputFile), mimeType: item.mimeType, bytes: data.length };
 }
 
-function versionedFilename(artifactName, revision) {
+export function versionedFilename(artifactName, revision, figureId = null) {
+  const safeTag = figureId ? `fig_${String(figureId).replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}_` : "";
   const extIndex = artifactName.lastIndexOf(".");
-  if (extIndex <= 0) return `${artifactName}_v${revision}`;
-  return `${artifactName.slice(0, extIndex)}_v${revision}${artifactName.slice(extIndex)}`;
+  if (figureId && extIndex > 0) {
+    const stem = artifactName.slice(0, extIndex);
+    const ext = artifactName.slice(extIndex);
+    return stem === "figure" ? `${safeTag}v${revision}${ext}` : `${safeTag}v${revision}_${stem}${ext}`;
+  }
+  if (extIndex <= 0) return `${safeTag}${artifactName}_v${revision}`;
+  return `${safeTag}${artifactName.slice(0, extIndex)}_v${revision}${artifactName.slice(extIndex)}`;
+}
+
+export async function downloadArtifacts({ client, base, artifactList, revision, figureId, outputDirectory, overwrite = false }) {
+  const loaded = [];
+  for (const artifact of artifactList) {
+    const uri = `${base}/${artifact}`;
+    const result = await client.readResource({ uri });
+    const item = result.contents?.[0];
+    if (!item) throw new Error(`Resource returned no content: ${uri}`);
+    const data = item.blob ? Buffer.from(item.blob, "base64") : Buffer.from(item.text || "", "utf8");
+    const outName = versionedFilename(artifact, revision, figureId);
+    loaded.push({ artifact, uri, outputFile: path.resolve(outputDirectory, outName), mimeType: item.mimeType, data });
+  }
+  const conflicts = [];
+  const plan = [];
+  for (const item of loaded) {
+    let existing = null;
+    try { existing = await readFile(item.outputFile); }
+    catch (error) { if (error?.code !== "ENOENT") throw error; }
+    if (existing !== null) {
+      if (Buffer.compare(existing, item.data) === 0) {
+        plan.push({ ...item, action: "existing" });
+      } else if (overwrite) {
+        plan.push({ ...item, action: "overwrite" });
+      } else {
+        conflicts.push(item.outputFile);
+      }
+    } else {
+      plan.push({ ...item, action: "write" });
+    }
+  }
+  if (conflicts.length) {
+    throw new Error(`Target file(s) already exist with different content (${conflicts.join(", ")}); pass --overwrite or choose a different output directory. No partial files were written.`);
+  }
+  const written = [];
+  for (const item of plan) {
+    await mkdir(path.dirname(item.outputFile), { recursive: true });
+    if (item.action === "write") {
+      await writeFile(item.outputFile, item.data, { flag: "wx" });
+    } else if (item.action === "overwrite") {
+      const tmp = path.join(path.dirname(item.outputFile), `.${path.basename(item.outputFile)}.${process.pid}.${Date.now()}.tmp`);
+      await writeFile(tmp, item.data, { flag: "wx" });
+      try { await rename(tmp, item.outputFile); }
+      catch (err) { await unlink(tmp).catch(() => undefined); throw err; }
+    }
+    written.push({
+      artifact: item.artifact,
+      uri: item.uri,
+      output: item.outputFile,
+      mimeType: item.mimeType,
+      bytes: item.data.length,
+      status: item.action === "write" ? "written" : item.action === "overwrite" ? "overwritten" : "existing",
+    });
+  }
+  return written;
 }
 
 async function runCli() {
@@ -542,7 +605,7 @@ async function runCli() {
       if (!uri || !outputFile) throw new Error(usage());
       console.log(JSON.stringify(await readResourceToFile(client, uri, outputFile), null, 2));
     } else if (command === "download") {
-      const { figureId: fid, revision, outputDirectory, png, panels, dpi } = downloadParsed;
+      const { figureId: fid, revision, outputDirectory, png, panels, dpi, overwrite } = downloadParsed;
       const base = `phylorender://figures/${fid}/revisions/${revision}`;
       let artifactList = ["figure.svg", "report.json", "spec.json"];
       if (png || panels) {
@@ -566,17 +629,15 @@ async function runCli() {
           process.stderr.write(`PhyloRender notice: unsupported download formats skipped: ${exported.structuredContent.unsupported_formats.join(", ")}\n`);
         }
       }
-      const written = [];
-      for (const artifact of artifactList) {
-        const outName = versionedFilename(artifact, revision);
-        const item = await readResourceToFile(client, `${base}/${artifact}`, path.join(outputDirectory, outName));
-        written.push(item);
-        if (dpi !== null && artifact === "report.json") {
-          const report = JSON.parse(await readFile(item.output, "utf8"));
-          const actualDpi = report?.output?.requested_dpi;
-          if (actualDpi && actualDpi !== dpi) {
-            process.stderr.write(`PhyloRender notice: --dpi ${dpi} requested, but revision ${revision} was rendered with options.output.dpi=${actualDpi}. Use edit_figure (set_options) to change output.dpi before re-downloading PNG.\n`);
-          }
+      const written = await downloadArtifacts({
+        client, base, artifactList, revision, figureId: fid, outputDirectory, overwrite,
+      });
+      const reportItem = written.find(item => item.artifact === "report.json");
+      if (dpi !== null && reportItem) {
+        const report = JSON.parse(await readFile(reportItem.output, "utf8"));
+        const actualDpi = report?.output?.requested_dpi;
+        if (actualDpi && actualDpi !== dpi) {
+          process.stderr.write(`PhyloRender notice: --dpi ${dpi} requested, but revision ${revision} was rendered with options.output.dpi=${actualDpi}. Use edit_figure (set_options) to change output.dpi before re-downloading PNG.\n`);
         }
       }
       console.log(JSON.stringify(written, null, 2));

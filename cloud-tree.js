@@ -129,12 +129,24 @@
     }
     const leaves = tips(root);
     if (leaves.length < 2) throw new Error("Tree must contain at least two terminal tips");
+    const edgeLengths = [], tipLengths = [];
     (function checkEdges(node, isRoot = false) {
-      if (!isRoot && (node.length === null || node.length === undefined || node.length === "" ||
-          !Number.isFinite(Number(node.length)) || Number(node.length) < 0))
-        throw Object.assign(new Error(`Missing or invalid ML branch length at ${node.label || "internal node"}; missing lengths are never silently replaced with zero`), { code: "TREE_MISSING_BRANCH_LENGTH" });
+      if (!isRoot) {
+        if (node.length === null || node.length === undefined || node.length === "" ||
+            !Number.isFinite(Number(node.length)) || Number(node.length) < 0)
+          throw Object.assign(new Error(`Missing or invalid ML branch length at ${node.label || "internal node"}; missing lengths are never silently replaced with zero`), { code: "TREE_MISSING_BRANCH_LENGTH" });
+        const len = Number(node.length);
+        edgeLengths.push(len);
+        if (!(node.children || []).length) tipLengths.push(len);
+      }
       (node.children || []).forEach(child => checkEdges(child));
     })(root, true);
+    if (leaves.length >= 8 && edgeLengths.length && Math.max(...edgeLengths) - Math.min(...edgeLengths) <= 1e-9) {
+      throw Object.assign(
+        new Error(`All ${edgeLengths.length} branches have identical constant length (${edgeLengths[0]}); this looks like a cladogram/placeholder topology (e.g., exported without ML branch lengths) rather than substitutions-per-site ML branch lengths. Re-export with true ML branch lengths or choose a non-ML species tree mode.`),
+        { code: "TREE_CONSTANT_BRANCH_LENGTHS" },
+      );
+    }
     const missing = leaves.filter(leaf => leaf.length === null || leaf.length === undefined || leaf.length === "").length;
     const invalid = leaves.filter(leaf => leaf.length !== null && leaf.length !== undefined && leaf.length !== "" && (!Number.isFinite(Number(leaf.length)) || Number(leaf.length) < 0)).length;
     const zero = leaves.filter(leaf => leaf.length !== null && leaf.length !== undefined && Number(leaf.length) === 0).length;

@@ -46,3 +46,25 @@ test('an outgroup adjacent to a trifurcating root still requires edge rooting',(
  const engine=require('../core/phyparts-engine.js');const stats=cloud.parsePhyPartsTable(engine.analyze(result.payload).table);
  assert.ok([...stats.rows.values()].every(row=>row.concordant===1),JSON.stringify([...stats.rows.values()]));
 });
+test('cloud diagnostic helpers surface tiny-branch quality, sparse overlays, unrootable outgroup drops, and distant-outgroup compression',()=>{
+ const helpers=require('../core/bridge-helpers.js');
+ const sp=input.parseNewick('(O:1,((A:1,B:1):1,(C:1,D:1):1):1);');
+ const tinyGene='(O:0.01,((A:1e-6,B:1e-6):1e-6,(C:1e-6,D:1e-6):0.02):0.01);';
+ const prepRes=prep.prepare({speciesRoot:sp,text:tinyGene,filename:'genes.trees',rootPolicy:'outgroup',canCloud:true,scale:'probability'});
+ assert.ok(prepRes.audit.quality.tinyBranchRatioMean>=0.5);
+ assert.equal(prepRes.audit.quality.treesWithHighTinyBranches,1);
+ const speciesRoot={id:'r',children:[{id:'o',children:[]},{id:'in',children:[]}]};
+ const ages=new Map([[speciesRoot,10]]);
+ for(let i=0;i<12;i++)ages.set({id:`n${i}`,children:[{},{}]},0.5);
+ const warnings=helpers.cloudDiagnosticWarnings({
+  speciesRoot,
+  datedRootAge:10,
+  datedAges:new Map([[speciesRoot,ages]]),
+  geneAudit:{total:100,accepted:5,stats:{accepted:90,unrootable:10,unknown:0},quality:{tinyBranchRatioMean:0.4,treesWithHighTinyBranches:4}},
+ },{cloud:{show_gene:true,phyparts_root_policy:'outgroup'}});
+ assert.equal(warnings.length,4);
+ assert.match(warnings[0],/5\/100/);
+ assert.match(warnings[1],/4\/5 overlaid gene trees/);
+ assert.match(warnings[2],/phyparts_root_policy to "input"/);
+ assert.match(warnings[3],/12\/12 ingroup nodes cluster within the youngest 15%/);
+});

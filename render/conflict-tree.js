@@ -179,15 +179,15 @@
     const rightConnectorX = rightBox.x - 2.5;
     leftLabelsByKey.get(key).setAttribute("data-connector-x", leftConnectorX);
     rightLabelsByKey.get(key).setAttribute("data-connector-x", rightConnectorX);
+    const groupInfo = groupColors.tipGroup.get(key);
+    const connectorStroke = groupInfo && options.connectorFollowGroup !== false ? groupInfo.color : (options.connectorColor || null);
     const path = svgEl("path", {
       class: "conflict-connector",
       d: model.connectorPath(
         leftConnectorX, leftTip.y, rightConnectorX, rightTip.y, laneLeft, laneRight,
       ),
-      ...(groupColors.tipGroup.get(key) ? {
-        style: `stroke:${groupColors.tipGroup.get(key).color}`,
-        "data-group": groupColors.tipGroup.get(key).name,
-      } : {}),
+      ...(connectorStroke ? { style: `stroke:${connectorStroke}` } : {}),
+      ...(groupInfo ? { "data-group": groupInfo.name } : {}),
       "data-sample-key": key,
       "data-start-x": leftConnectorX,
       "data-end-x": rightConnectorX,

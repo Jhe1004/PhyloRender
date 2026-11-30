@@ -68,7 +68,7 @@
     output: { aspect_ratio: "auto", width_mm: 0, dpi: 300 },
     labels: { auto_placement: true, node_arrows: true },
     support: { scale: "auto", decimals: supportPrecision.defaultValue, full_support_marker: "branch", low_support_threshold: 50 },
-    conflict: {primary_support_scale: "auto", secondary_support_scale: "auto"},
+    conflict: {primary_support_scale: "auto", secondary_support_scale: "auto", connector_follow_group: true, connector_color: "#a7adb5"},
     time: { period_size_pt: 16.5, epoch_size_pt: 14.25, legend_size_pt: 12.75, axis_size_pt: 15.75, unit_size_pt: 15, key_size_pt: 15 },
     typography: { tips: { size_pt: tipReadability.ordinarySizePt }, nodes: { automatic_size: true, preferred_size_pt: 13.5, minimum_size_pt: 7 } },
   };
@@ -301,7 +301,8 @@
       runtime_dependencies: ["built-in JavaScript conflict statistics", "built-in JavaScript penalized-likelihood display aligner"] },
     conflict: { primary: "left", secondary: "right", sample_policies: ["intersection", "union"],
       unequal_sample_counts: "Explicit user-confirmed sample_policy required; no automatic pruning or retention.",
-      ordering: "ladderization or topology-preserving primary tip order" },
+      ordering: "ladderization or topology-preserving primary tip order",
+      connectors: "By default connectors follow each sample group color; set conflict.connector_follow_group=false and conflict.connector_color to keep uniform connector styling independently of clade/tip group colors." },
     editor_only: ["panel width", "panel visibility", "zoom", "viewport scrolling", "menus"],
     limits: ["A4 pagination applies only to phylogeny/time", "Default demo lacks complete raw inputs for configuration export",
       "Identical raster output requires identical fonts and rendering environment"],

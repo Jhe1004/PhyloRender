@@ -108,13 +108,13 @@
     "typography.scale.bold": "scale-font-bold",
     "typography.scale.italic": "scale-font-italic",
     "time.show_node_ages": "time-show-ages",
-    "time.show_hpd": "time-show-hpd",
+    "time.show_hpd": "time-show-hpd", "conflict.connector_follow_group": "conflict-connector-follow-group",
   };
   const COLOR_CONTROLS = {
     "typography.tips.color": "tip-font-color",
     "typography.nodes.color": "support-font-color",
     "typography.scale.color": "scale-font-color",
-    "time.hpd_color": "time-hpd-color",
+    "time.hpd_color": "time-hpd-color", "conflict.connector_color": "conflict-connector-color",
   };
   const initialControls = new Map([...new Set([
     ...Object.values(ENUM_CONTROLS).map(item => item.id),
@@ -602,6 +602,7 @@
       root_age_mya: null,
       time_label_density: timeLabelDensity,
       numeric_fields: fields.map(field => ({ key: field.key, label: field.label, count: field.count, scalar: field.scalar })),
+      support_scale_summary: PhyloRenderBridgeHelpers.inspectSupportSummary(root, fields, PhyloRenderSupportScale, PhyloRenderInput),
       unrooted_topology_fingerprint: await topologyFingerprint(root),
     };
   }
@@ -1081,7 +1082,7 @@
       ? "Display alignment uses the caller-supplied root/crown age; calibration provenance was not verified, and geological colors alone do not establish absolute ages."
       : "Cloudogram horizontal axis uses relative display coordinates without fossil calibration and does not represent absolute divergence times.");
     if (mode === "cloud" && cloud.importedDating?.unit === "unconfirmed") warnings.push("Input time unit has not yet been confirmed; values must not be cited as million years ago (Mya).");
-    if (mode === "cloud" && cloud.geneRoots.length) warnings.push("Gene trees are constrained to shared species-tree clade ages for display alignment only, not de novo multispecies-coalescent divergence-time inference.");
+    if (mode === "cloud") { if (cloud.geneRoots.length) warnings.push("Gene trees are constrained to shared species-tree clade ages for display alignment only, not de novo multispecies-coalescent divergence-time inference."); warnings.push(...PhyloRenderBridgeHelpers.cloudDiagnosticWarnings(cloud, options)); }
     if (systemArialFallback) warnings.push("Arial is unavailable; Arimo was used explicitly. Exact cross-machine parity requires identical fonts.");
     const normalized = { workspace: mode, options, clades: await advancedCladeSpecs(), tip_label_overrides: tipLabelOverridesObject(),
       ...(mode === "conflict" ? { rooting: { outgroup: PhyloRenderConflict.rootOutgroupLabels(root) },

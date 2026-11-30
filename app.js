@@ -612,7 +612,8 @@ function horizontalLayoutForHeight(height, naturalBaseWidth, reservedWidth,
   const cached = state.horizontalLayoutCache;
   const stretch = layout => {
     const factor = manualScale ? Number($("tree-horizontal-scale")?.value || 100) / 100 : 1;
-    return { ...PhyloRenderOutputGeometry.applyManualScale(layout, factor), canvasWidth: maximumCanvasWidth };
+    const scaled = PhyloRenderOutputGeometry.applyManualScale(layout, factor);
+    return { ...scaled, canvasWidth: Math.max(maximumCanvasWidth, scaled.canvasWidth) };
   };
   if ((reuseGeometry || state.manualTreeAxes) && cached?.root === root && cached.key === key) return stretch(cached.layout);
   const remember = layout => {
@@ -638,8 +639,9 @@ function maximumOutputWidthMm(workspace = state.workspaceMode) {
   return PhyloRenderContract.maximumOutputWidthMm(workspace);
 }
 
-function maximumOutputCanvasWidth(workspace = state.workspaceMode) {
-  return figureUnits.designWidth;
+function maximumOutputCanvasWidth(workspace = state.workspaceMode, includeManualScale = false) {
+  if (!includeManualScale || !["phylogeny", "time"].includes(workspace)) return figureUnits.designWidth;
+  return Math.ceil(figureUnits.designWidth * Math.max(1, Math.min(4, Number($("tree-horizontal-scale")?.value || 100) / 100)));
 }
 
 function finalizeDrawingCanvas(options) {
@@ -2609,7 +2611,7 @@ function* renderTimeTreeSteps({ resetManual = false, reuseLabelLayout = false } 
       inheritedCladeColor: globalThis.activePanelCladeContext?.inheritedColor || null,
       panelGapRows: PhyloRenderTreePanels.gapRows(root),
       rowLayout:automaticRowOptions(),
-      rightContentReserve, maximumWidth: maximumOutputCanvasWidth("time"), maximumWidthMm:maximumOutputWidthMm("time"),
+      rightContentReserve, maximumWidth: maximumOutputCanvasWidth("time", true), maximumWidthMm:maximumOutputWidthMm("time"),
     },
   });
   const { tipGroup, nodeAnnotationCount, collisions, hpdShownCount } = result;
@@ -3727,6 +3729,8 @@ function* renderConflictTreeSteps() {
     tipSpacing:terminalSpacing({fresh:true}),
     minimumTreeSpan:MINIMUM_TREE_SPAN, maximumWidth:maximumOutputCanvasWidth("conflict"),
     fullStyle:$("full-support-style").value,
+    connectorFollowGroup:$("conflict-connector-follow-group")?.checked!==false,
+    connectorColor:$("conflict-connector-color")?.value||"#a7adb5",
     primaryTitle:$("conflict-primary-title").value.trim()||"Primary tree",
     secondaryTitle:$("conflict-secondary-title").value.trim()||"Comparison tree"};
   const labelSource={taxonNameMatches:new Map(state.conflict.taxonNameMatches),
@@ -3943,7 +3947,7 @@ function* renderPhylogenyTreeSteps({ resetManual = false, printPage = false, reu
   // Long terminal names and displaced node labels may extend beyond the
   // initial right-side estimate. Expand to the measured visible content so
   // ordinary PNG/SVG exports never clip the final characters.
-  const maximumCanvasWidth = maximumOutputCanvasWidth("phylogeny");
+  const maximumCanvasWidth = maximumOutputCanvasWidth("phylogeny", true);
   ({width,height}=finalizeDrawingCanvas({svg,width,height,bounds:svg.getBBox(),rightPadding:24,bottomPadding:8,
     maximumWidth:maximumCanvasWidth,maximumWidthMm:maximumOutputWidthMm("phylogeny"),
     contentDescription:"Tip labels, node annotations, or clade titles"}));
@@ -5398,7 +5402,7 @@ async function serializeRenderedSvg({ owner } = {}) {
       { code: "CLOUD_ALIGNMENT_INCOMPLETE" });
   if (lastRenderedFigureFontKey !== fontKey) await renderTreeCooperatively(() => {}, { fontReady: true });
   const renderedWidth = Number(state.currentSvgSize?.width);
-  const maximumCanvasWidth = maximumOutputCanvasWidth();
+  const maximumCanvasWidth = maximumOutputCanvasWidth(state.workspaceMode, true);
   const maximumWidthMm = maximumOutputWidthMm();
   if (Number.isFinite(renderedWidth) && renderedWidth > maximumCanvasWidth + .01) {
     throw Object.assign(new Error(`Figure width exceeds the ${maximumWidthMm} mm limit; export stopped to prevent unusable oversized output or clipped labels.`),
@@ -5437,6 +5441,7 @@ async function serializeRenderedSvg({ owner } = {}) {
   source.setAttribute("data-embedded-fonts", "true");
   source.setAttribute("data-system-fonts", figureSystemFontFamilies().join(","));
   source.setAttribute("data-all-fonts-embedded", String(figureSystemFontFamilies().length === 0));
+  source.setAttribute("data-font-embedding-status", figureSystemFontFamilies().length === 0 ? "all-embedded" : "bundled-embedded-system-unembedded");
   source.setAttribute("data-font-fallback", systemArialFallback ? "Arial-to-Arimo" : "none");
   source.setAttribute("data-clade-bar-gap-valid", String(cladeBarGapReport().valid));
   figureUnits.normalizeSvg(source, Number($("figure-width")?.value) || maximumOutputWidthMm());
@@ -6648,11 +6653,10 @@ function bindControls() {
     prepareConflictWorkspace({ announce: false });
     showMessage("Ladderized primary tree; manual clade swaps were reset and the comparison tree re-aligned.");
   });
-  ["conflict-primary-title", "conflict-secondary-title"].forEach(id => {
-    $(id).addEventListener("input", () => {
-      if (conflictTreesReady()) requestSettingsRender();
-    });
+  ["conflict-primary-title", "conflict-secondary-title", "conflict-connector-color"].forEach(id => {
+    $(id).addEventListener("input", () => { if (conflictTreesReady()) requestSettingsRender(); });
   });
+  $("conflict-connector-follow-group").addEventListener("change", () => { if (conflictTreesReady()) requestSettingsRender(); });
   $("conflict-group-file").addEventListener("change", async event => {
     const file = event.target.files[0];
     if (!file) return;

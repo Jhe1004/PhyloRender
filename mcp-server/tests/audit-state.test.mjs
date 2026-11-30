@@ -153,12 +153,19 @@ test("a page created after cancellation is closed and cannot replace the next wo
   release({close:async()=>{closed=true;}});await pause(10);
   assert.equal(closed,true);assert.equal(renderer.workerPage,next);
 });
-test("service output directory admits a single writer and releases its own lease",async()=>{
+test("service output directory admits a single writer, cleans dead local leases, and blocks active/foreign locks",async()=>{
   const directory=await mkdtemp(path.join(os.tmpdir(),"phylorender-lease-"));
+  const leasePath=path.join(directory,".writer-lease.json");
   try {
     const release=await acquireWriterLease(directory);
     await assert.rejects(acquireWriterLease(directory),{code:"OUTPUT_DIRECTORY_LOCKED"});
     await release();await release();
-    const next=await acquireWriterLease(directory);await next();
+    await writeFile(leasePath,JSON.stringify({pid:99999999,host:os.hostname(),nonce:"dead",started_at:"2026-01-01T00:00:00Z"}));
+    const recovered=await acquireWriterLease(directory);
+    await recovered();
+    await writeFile(leasePath,JSON.stringify({pid:99999999,host:"other-host.invalid",nonce:"foreign",started_at:"2026-01-01T00:00:00Z"}));
+    await assert.rejects(acquireWriterLease(directory),{code:"OUTPUT_DIRECTORY_LOCKED"});
+    await writeFile(leasePath,"not-json");
+    await assert.rejects(acquireWriterLease(directory),{code:"OUTPUT_DIRECTORY_LOCKED"});
   } finally {await rm(directory,{recursive:true,force:true});}
 });

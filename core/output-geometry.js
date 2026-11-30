@@ -61,10 +61,14 @@
   function applyManualScale(layout, factor = 1) {
     const scale = clamp(finite(factor, 1), .25, 4);
     const maximumPlotWidth = layout.maximumCanvasWidth - layout.fixedWidth;
-    const plotWidth = Math.min(maximumPlotWidth, layout.plotWidth * scale);
-    return { ...layout, plotWidth, canvasWidth: Math.ceil(layout.fixedWidth + plotWidth),
+    const manualCeiling = scale > 1 ? layout.maximumCanvasWidth * 4 : layout.maximumCanvasWidth;
+    const plotWidth = scale > 1
+      ? Math.min(manualCeiling - layout.fixedWidth, layout.plotWidth * scale)
+      : Math.min(maximumPlotWidth, layout.plotWidth * scale);
+    const canvasWidth = scale > 1 ? Math.max(layout.canvasWidth, Math.ceil(layout.fixedWidth + plotWidth)) : layout.canvasWidth;
+    return { ...layout, plotWidth, canvasWidth,
       horizontalExpansion: plotWidth / layout.naturalPlotWidth, manualHorizontalScale: scale,
-      widthLimited: layout.fixedWidth + plotWidth >= layout.maximumCanvasWidth - 1 };
+      widthLimited: layout.fixedWidth + plotWidth >= manualCeiling - 1 };
   }
 
   return Object.freeze({automaticTargetAspectRatio,calculate,applyManualScale});
