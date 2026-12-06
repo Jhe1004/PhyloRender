@@ -2,6 +2,8 @@
 
 [English](README.md) | **简体中文**
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/jhe1004-phylorender-u7278f?v=5f97c5d7a759bb0585b6959a975a92ef)](https://m8ven.ai/mcp/jhe1004-phylorender-u7278f?s=readme)
+
 **面向人类研究者与 AI Agent 的交互式可复现系统发育可视化软件包**
 
 > **完整说明书与技术文档导航**：[完整使用说明书与全参数总表](docs/USER_MANUAL.zh-CN.md) ([English Manual](docs/USER_MANUAL.md)) · [快速功能导览](docs/USER_GUIDE.zh-CN.md) ([English Guide](docs/USER_GUIDE.md)) · [核心算法推导与系统架构](docs/ALGORITHMS_AND_ARCHITECTURE.zh-CN.md) ([Algorithms & Architecture](docs/ALGORITHMS_AND_ARCHITECTURE.md)) · [MCP 服务手册](mcp-server/README.zh-CN.md) · [Agent Skill 指南](skills/phylorender-mcp/README.zh-CN.md)

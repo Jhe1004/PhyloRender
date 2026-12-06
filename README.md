@@ -2,6 +2,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/jhe1004-phylorender-u7278f?v=5f97c5d7a759bb0585b6959a975a92ef)](https://m8ven.ai/mcp/jhe1004-phylorender-u7278f?s=readme)
+
 **An interactive and agent-ready package for reproducible phylogenetic visualization**
 
 > **Documentation & Manuals**: [User Manual & Full Parameter Reference](docs/USER_MANUAL.md) ([中文说明书](docs/USER_MANUAL.zh-CN.md)) · [Quick Walkthrough](docs/USER_GUIDE.md) ([中文导览](docs/USER_GUIDE.zh-CN.md)) · [Algorithms & Architecture](docs/ALGORITHMS_AND_ARCHITECTURE.md) ([中文算法推导](docs/ALGORITHMS_AND_ARCHITECTURE.zh-CN.md)) · [MCP Server Guide](mcp-server/README.md) · [Agent Skill Guide](skills/phylorender-mcp/README.md)
